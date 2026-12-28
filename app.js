@@ -62,6 +62,9 @@ function speak(id,button){
  stopVoice()
  if(same)return
  const player=new Audio(window.imreClips?.[id] || 'audio/'+id+'.mp3')
+ player.preservesPitch=true
+ player.defaultPlaybackRate=0.85
+ player.playbackRate=player.defaultPlaybackRate
  current={player,button,original:button.innerHTML,label:button.getAttribute('aria-label')}
  const stop=t('Leállítás|Oprire|Stop|Stoppen')
  button.setAttribute('aria-label',stop)
