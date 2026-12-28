@@ -16,13 +16,15 @@ let known=[],remaining=true,results=[],undoId=null,storageOK=true
 const validId=n=>Number.isInteger(n)&&n>=0&&n<qs.length
 const cleanIds=a=>Array.isArray(a)?[...new Set(a.filter(validId))]:[]
 const key='kate_v1'
-function restore(){
+let resumeMode=0
+function restore(snapshot){
  try{
-  const v=JSON.parse(localStorage.getItem(key)||'{}')
+  const v=snapshot??JSON.parse(localStorage.getItem(key)||'{}')
   const ids=a=>Array.isArray(a)&&a.every(validId)
   const g=v.game
   game=g&&ids(g.list)&&g.list.length&&Number.isInteger(g.i)&&g.i>=0&&g.i<=g.list.length&&ids(g.errors)&&Array.isArray(g.opts)&&g.opts.length===g.list.length&&g.opts.every(ids)?g:null
   mode=[0,1,2].includes(v.mode)?v.mode:0
+  resumeMode=mode===2?(v.resumeMode===1?1:0):mode
   marks=cleanIds(v.marks)
   known=cleanIds(v.known)
   remaining=v.remaining!==false
@@ -37,7 +39,7 @@ function restore(){
 }
 function persist(){
  try{
-  localStorage.setItem(key,JSON.stringify({pos,marks,lang,help,mode,game,count,choice,kind,known,remaining,results}))
+  localStorage.setItem(key,JSON.stringify({pos,marks,lang,help,mode,resumeMode,game,count,choice,kind,known,remaining,results}))
   storageOK=true
  }catch{storageOK=false}
 }
@@ -51,6 +53,7 @@ const btn=(text,action,c='',disabled=false)=>'<button class="'+c+'" onclick="'+a
 function go(m,n=pos){
  undoId=null
  if(m===0&&arguments.length>1&&known.includes(n))remaining=false
+ if(m!==2)resumeMode=m
  mode=m;pos=n;dlg.close();render();scrollTo(0,0)
 }
 function render(save=true){
@@ -62,6 +65,7 @@ function render(save=true){
  $('#lang').innerHTML='<label class="switch">'+flag(lang)+names[lang]+ic('down',16)+'<select aria-label="Nyelv / Language" onchange="lang=+this.value;help=lang;persist();render()">'+names.map((v,i)=>'<option value="'+i+'" '+(lang===i?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'
  $('footer').innerHTML='<a href="https://unitarius.org/kate/" target="_blank" rel="noopener">Ferencz József · Unitárius káté · 21. átdolgozott kiadás</a><br><small>Imre · '+t('Magyar gépi hang|Voce sintetică maghiară|Hungarian synthetic voice|Hongaarse computerstem')+' · Piper</small>'
  main.innerHTML=(storageOK?'':'<p role="alert" class="warning">'+t('A böngésző nem tudja menteni a haladásodat.|Progresul nu poate fi salvat în acest browser.|This browser cannot save your progress.|Deze browser kan je voortgang niet opslaan.')+'</p>')+(mode===0?study():mode===2?saved():game?quiz():setup())
+ if(mode!==2)main.insertAdjacentHTML("beforeend",transferButton())
 }
 function hero(title,top,at,max){
  return '<section class="hero">'+top+'<h1>'+title+'</h1>'+(max?'<div class="progress"><div class="track"><i style="width:'+100*at/max+'%"></i></div>'+at+' / '+max+'</div>':'')+'</section>'
@@ -165,7 +169,7 @@ function study(){
 
 function saved(){
  const heading=t('Haladásom|Progresul meu|My progress|Mijn voortgang')
- return hero(heading,'',known.length,qs.length)+
+ return hero(heading,'',known.length,qs.length)+transferButton()+
  '<section class="card panel"><div class="row wrap">'+btn(t(practice)+' ('+(qs.length-known.length)+')','remaining=true;go(0)','primary')+btn(t(allLabel)+' (136)','remaining=false;go(0)')+'</div>'+
  '<h3>'+t(resultTitle)+'</h3>'+
  (results.length?results.map(r=>'<div class="score"><time>'+new Date(r.date).toLocaleString(languages[lang],{dateStyle:'medium',timeStyle:'short'})+'</time><strong>'+r.score+' / '+r.total+' · '+Math.round(r.score*100/r.total)+'%</strong></div>').join(''):'<p>'+t('Itt látod majd a befejezett kvízeidet.|Aici vei vedea testele finalizate.|Completed quizzes will appear here.|Hier zie je voltooide quizzen.')+'</p>')+
@@ -215,4 +219,3 @@ window.addEventListener('storage',e=>{
   restore();undoId=null;dlg.close();render(false)
  }
 })
-render(false)

@@ -15,3 +15,7 @@ Ezután nyisd meg a [helyi előnézetet](http://localhost:8274/). Az oldal a bö
 ## Forrás
 
 Ferencz József, Unitárius káté, 21. átdolgozott kiadás. © Erdélyi Unitárius Egyház. A különálló bibliai idézetek kimaradtak.
+
+## Folytatás másik eszközön
+
+A QR-kód és a link a haladás pillanatnyi állapotát tartalmazza. A másik eszközön a betöltéshez jóváhagyás szükséges. A link birtokosa láthatja az eredményeket is, ezért ne tedd közzé. Az eszközök között nincs automatikus szinkronizálás. A QR-kód helyben készül a qrcode-generator könyvtárral (Kazuhiko Arase, MIT).
