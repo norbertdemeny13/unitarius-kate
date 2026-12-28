@@ -1,7 +1,7 @@
 // Fixed-width bytes keep a full quiz small enough for a QR code.
 // Only numeric indices are accepted from the URL. No user-supplied markup.
 const transferTitle='Folytatás másik eszközön|Continuă pe alt dispozitiv|Continue on another device|Verder op een ander apparaat'
-const transferBase='https://norbertdemeny13.github.io/unitarius-kate/?v=transfer1#k1.'
+const transferBase='https://norbertdemeny13.github.io/unitarius-kate/?v=voices1#k1.'
 let incoming=null
 function encodeProgress(){
  const bytes=[]
@@ -27,6 +27,7 @@ function encodeProgress(){
   bits(game.errors)
   game.list.forEach((n,j)=>bytes.push(n,...game.opts[j]))
  }
+ bytes.push(Math.max(0,voiceNames.indexOf(voice)),speed)
  return btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
 }
 function decodeProgress(code){
@@ -72,6 +73,11 @@ function decodeProgress(code){
    check(i<len&&(v.kind?pick===254:opts[i].includes(pick)))
    v.game.pick=pick===254?true:pick
   }
+ }
+ if(p<bytes.length){
+  v.voice=voiceNames[read(voiceNames.length-1)]
+  v.speed=read(150)
+  check(v.speed>=60&&v.speed%5===0)
  }
  check(p===bytes.length)
  return {date,v}
