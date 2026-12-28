@@ -111,32 +111,40 @@ function voiceLabel(){
 function soundSettings(){
  return '<button class="voiceprefs" title="'+t(audioTitle)+'" onclick="openVoices()"><span class="voicevalue">'+voiceLabel()+'</span>'+ic('down',15)+'</button>'
 }
-function optionsHTML(){
- const unavailable=t('Nem érhető el ezen az eszközön|Indisponibil pe acest dispozitiv|Unavailable on this device|Niet beschikbaar op dit apparaat')
+function voiceList(){
  const extra=deviceVoices().filter(v=>!/tam[aá]s|achird/i.test(v.name)).map(v=>'device:'+v.name)
  const names=[...new Set([...voiceNames,...extra,voice])]
- return names.map((name,i)=>'<option '+(name===voice?'selected ':'')+(voiceAvailable(name)?'':'disabled ')+'value="'+encodeURIComponent(name)+'">'+esc(name.replace(/^device:/,''))+(voiceAvailable(name)?'':' — '+unavailable)+'</option>').join('')
+ const unavailable=names.filter(name=>!voiceAvailable(name))
+ const preview=t('Meghallgatom|Ascultă|Preview|Voorbeeld')
+ const device=t('Eszköz hangja|Vocea dispozitivului|Device voice|Apparaatstem')
+ const display=name=>esc(name.replace(/^device:/,''))
+ const rows=names.filter(voiceAvailable).map(name=>{
+  const value=encodeURIComponent(name)
+  const detail=offlineNames.includes(name)?t(name==='Imre'?'Férfihang|Voce masculină|Male voice|Mannenstem':'Női hang|Voce feminină|Female voice|Vrouwenstem'):device
+  const label=preview+' · '+display(name)
+  return '<div class="speaker"><label><input type="radio" name="speaker" value="'+value+'" '+(voice===name?'checked':'')+' onchange="pickVoice(decodeURIComponent(this.value))">'+
+    '<span>'+display(name)+'<small>'+detail+'</small></span></label>'+
+    '<button class="listen" aria-label="'+label+'" title="'+label+'" value="'+value+'" onclick="speak(0,this,0,decodeURIComponent(this.value))"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4v16l13-8z"/></svg></button></div>'
+ }).join('')
+ return '<fieldset class="speakers"><legend>'+t('Felolvasó|Voce|Voice|Stem')+'</legend>'+rows+'</fieldset>'+
+ (unavailable.length?'<small class="missing">'+t('Itt nem elérhető · |Indisponibil pe acest dispozitiv · |Unavailable here · |Niet beschikbaar · ')+unavailable.map(display).join(', ')+'</small>':'')
 }
-function speedControls(){
- return '<div class="voicegrid"><label>'+t('Felolvasó|Voce|Voice|Stem')+'<select class="voicechoice" onchange="pickVoice(decodeURIComponent(this.value))">'+optionsHTML()+'</select></label>'+
- '<div>'+t(speedLabel)+'<div class="speeds"><button aria-label="'+t('Lassabban|Mai încet|Slower|Langzamer')+'" onclick="adjustSpeed(-5)">−</button><output aria-live="polite">'+speedText()+'</output><button aria-label="'+t('Gyorsabban|Mai repede|Faster|Sneller')+'" onclick="adjustSpeed(5)">+</button></div></div></div>'+
- '<small class="voiceinfo"></small>'
+function speedControls(expanded=false){
+ const list='<div class="voicechoice">'+voiceList()+'</div>'
+ return (expanded?list:'<details class="wordvoice" ontoggle="if(!this.open&&current?.button.classList.contains(\'listen\'))stopVoice()"><summary><span class="voicevalue">'+voiceLabel()+'</span>'+ic('down',16)+'</summary>'+list+'</details>')+
+ '<div class="voicegrid">'+t(speedLabel)+'<div class="speeds"><button aria-label="'+t('Lassabban|Mai încet|Slower|Langzamer')+'" onclick="adjustSpeed(-5)">−</button><output aria-live="polite">'+speedText()+'</output><button aria-label="'+t('Gyorsabban|Mai repede|Faster|Sneller')+'" onclick="adjustSpeed(5)">+</button></div></div>'
 }
 function refreshVoice(){
  document.querySelectorAll('.voicevalue').forEach(el=>el.innerHTML=voiceLabel())
- const select=dlg.querySelector('.voicechoice')
- if(!select)return
- select.innerHTML=optionsHTML()
+ if(!dlg.querySelector('.voicechoice'))return
+ document.querySelectorAll('.speakers input').forEach(el=>el.checked=decodeURIComponent(el.value)===voice)
  dlg.querySelector('.speeds output').textContent=speedText()
  dlg.querySelector('.speeds button:first-child').disabled=speed<=60
  dlg.querySelector('.speeds button:last-child').disabled=speed>=150
- dlg.querySelector('.voiceinfo').textContent=!voiceAvailable(voice)?
- t('Ez a hang itt nem érhető el. Válassz másikat!|Voce indisponibilă. Alege alta.|This voice is unavailable here. Choose another.|Deze stem ontbreekt. Kies een andere.'):
- t('Tamás és Achird csak akkor választható, ha a böngésződ magyarul kínálja őket.|Tamás și Achird sunt disponibile doar dacă browserul le oferă în maghiară.|Tamás and Achird require a browser that offers those Hungarian voices.|Tamás en Achird zijn alleen beschikbaar als de browser ze in het Hongaars aanbiedt.')
 }
 function openVoices(){
  stopVoice()
- modal(t(audioTitle),speedControls()+'<div class="voicerow">'+btn(ic('sound')+t('Meghallgatom|Ascultă|Preview|Voorbeeld'),'speak(0,this)')+btn(t('Kész|Gata|Done|Klaar'),'dlg.close()','primary')+'</div>')
+ modal(t(audioTitle),speedControls(true)+btn(t('Kész|Gata|Done|Klaar'),'dlg.close()','primary voiceDone'))
  refreshVoice()
 }
 function pickVoice(name){
@@ -148,12 +156,19 @@ function adjustSpeed(delta){
  speed=Math.min(150,Math.max(60,speed+delta))
  if(current?.player)current.player.playbackRate=speed/100
  else if(current?.synth){
-  const {id,button,part}=current
-  stopVoice();speak(id,button,part)
+  const {id,button,part,narrator}=current
+  stopVoice();speak(id,button,part,narrator)
  }
  persist();refreshVoice()
 }
-window.speechSynthesis?.addEventListener?.('voiceschanged',()=>{if(dlg.open)refreshVoice()})
+window.speechSynthesis?.addEventListener?.('voiceschanged',()=>{
+ const list=dlg.querySelector('.voicechoice')
+ if(dlg.open&&list){
+  if(current&&list.contains(current.button))stopVoice()
+  list.innerHTML=voiceList()
+  refreshVoice()
+ }
+})
 function stopVoice(){
  if(!current)return
  const {player,synth,button,original,label}=current
@@ -166,25 +181,25 @@ function stopVoice(){
  button.classList.remove('sel')
 }
 dlg.addEventListener('close',()=>{if(current&&dlg.contains(current.button))stopVoice()})
-function speak(id,button,part=0){
+function speak(id,button,part=0,narrator=voice){
  const same=current?.button===button
  stopVoice()
  if(same)return
- if(!voiceAvailable(voice)){openVoices();return}
- const playback={id,button,part,original:button.innerHTML,label:button.getAttribute('aria-label')}
+ if(!voiceAvailable(narrator)){openVoices();return}
+ const playback={id,button,part,narrator,original:button.innerHTML,label:button.getAttribute('aria-label')}
  current=playback
  const stop=t('Leállítás|Oprire|Stop|Stoppen')
  button.setAttribute('aria-label',stop)
- button.innerHTML='<svg width="20" height="20" aria-hidden="true"><rect width="14" height="14" x="3" y="3" rx="3" fill="currentColor"/></svg>'+(dlg.contains(button)?stop:'')
+ button.innerHTML='<svg width="20" height="20" aria-hidden="true"><rect width="14" height="14" x="3" y="3" rx="3" fill="currentColor"/></svg>'+(dlg.contains(button)&&!button.classList.contains("listen")?stop:'')
  button.classList.add('sel')
  function fail(){
   if(current!==playback)return
   stopVoice()
   modal(t(audioTitle),'<p>'+t('A hang nem indult el. Próbáld újra vagy válassz másikat.|Încearcă din nou sau alege altă voce.|Playback failed. Try again or choose another voice.|Probeer het opnieuw of kies een andere stem.')+'</p>'+soundSettings())
  }
- if(offlineNames.includes(voice)){
-  const src=voice==='Imre'?(window.imreClips?.[id]||'audio/'+id+'.mp3'):
-   (window.extraClips?.[voice]?.[id]||'audio/'+voice.toLowerCase()+'/'+id+'.mp3')
+ if(offlineNames.includes(narrator)){
+  const src=narrator==='Imre'?(window.imreClips?.[id]||'audio/'+id+'.mp3'):
+   (window.extraClips?.[narrator]?.[id]||'audio/'+narrator.toLowerCase()+'/'+id+'.mp3')
   const player=playback.player=new Audio(src)
   player.preservesPitch=true
   player.defaultPlaybackRate=player.playbackRate=speed/100
@@ -193,7 +208,7 @@ function speak(id,button,part=0){
   return
  }
  const synth=playback.synth=window.speechSynthesis
- const selected=deviceVoice(voice)
+ const selected=deviceVoice(narrator)
  const lines=id<qs.length?qs[id].flat():[words[id-qs.length]]
  const pieces=lines.flatMap(line=>line.match(/.{1,170}(?:\s+|$)|\S+/gu)||[])
  function say(){

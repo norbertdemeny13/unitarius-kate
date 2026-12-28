@@ -1,7 +1,7 @@
 // Fixed-width bytes keep a full quiz small enough for a QR code.
 // Only numeric indices are accepted from the URL. No user-supplied markup.
 const transferTitle='Folytatás másik eszközön|Continuă pe alt dispozitiv|Continue on another device|Verder op een ander apparaat'
-const transferBase='https://norbertdemeny13.github.io/unitarius-kate/?v=voices1#k1.'
+const transferBase='https://norbertdemeny13.github.io/unitarius-kate/?v=voices2#k1.'
 let incoming=null
 function encodeProgress(){
  const bytes=[]
