@@ -10,7 +10,7 @@ Nyisd meg az `index.html` fájlt egy böngészőben, vagy a projekt könyvtárá
 python3 -m http.server 8274 --bind 127.0.0.1
 ```
 
-Ezután nyisd meg a [helyi előnézetet](http://localhost:8274/). Az oldal a böngészőben tárolja a könyvjelzőket és az utoljára megnyitott kérdést. A magyar felolvasás elérhetősége az eszköztől függ.
+Ezután nyisd meg a [helyi előnézetet](http://localhost:8274/). Az oldal a böngészőben tárolja a könyvjelzőket és az utoljára megnyitott kérdést. A felolvasást a [Piper Imre magyar beszédmodelljével](https://huggingface.co/rhasspy/piper-voices/tree/main/hu/hu_HU/imre/medium) generált MP3-fájlok biztosítják. Az első 136 hangfájl a kérdéseket és válaszokat tartalmazza, a továbbiak a szótár sorrendjét követik. A hangok szintetikusak. A szöveg vagy a szavak sorrendjének változásakor a hangfájlokat is frissíteni kell.
 
 ## Forrás
 

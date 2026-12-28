@@ -22,11 +22,11 @@ const offsets=qs.map(([q,a])=>{let i=idx;idx+=1+a.length;return i}),chapter=n=>c
 const btn=(text,action,c='',disabled=false)=>'<button class="'+c+'" onclick="'+action+'" '+(disabled?'disabled':'')+'>'+text+'</button>'
 function go(m,n=pos){mode=m;pos=n;dlg.close();persist();render();scrollTo(0,0)}
 function render(){
- window.speechSynthesis?.cancel()
+ stopVoice()
  document.documentElement.lang=languages[lang]
  $('nav').innerHTML=titles.map((v,i)=>btn(ic(['book','quiz','save'][i])+t(v),'go('+i+')',mode===i?'sel':'')).join('')
  $('#lang').innerHTML='<label class="switch">'+flag(lang)+names[lang]+ic('down',16)+'<select aria-label="Nyelv / Language" onchange="lang=+this.value;help=lang;persist();render()">'+names.map((v,i)=>'<option value="'+i+'" '+(lang===i?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'
- $('footer').innerHTML='<a href="https://unitarius.org/kate/" target="_blank" rel="noopener">Ferencz József · Unitárius káté · 21. átdolgozott kiadás</a>'
+ $('footer').innerHTML='<a href="https://unitarius.org/kate/" target="_blank" rel="noopener">Ferencz József · Unitárius káté · 21. átdolgozott kiadás</a><br><small>Imre · '+t('Magyar gépi hang|Voce sintetică maghiară|Hungarian synthetic voice|Hongaarse computerstem')+' · Piper</small>'
  main.innerHTML=mode===0?study():mode===2?saved():game?quiz():setup()
 }
 function hero(title,top,at,max){
@@ -41,18 +41,42 @@ function clickable(s){return esc(s).replace(/[\p{L}]+/gu,w=>'<span class="word" 
 document.addEventListener('keydown',e=>{if(e.target.matches('.word')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.click()}})
 const hu={vallás:'Az Isten és más emberek iránti szeretet.',mi:'Itt kérdőszó. Egy dolog jelentésére kérdez rá.',a:'Határozott névelő. Megmutatja, hogy egy adott dologról van szó.',az:'Magánhangzó előtt álló névelő vagy távolra mutató szó.',isten:'A világ teremtője és gondviselője.',felebarát:'Embertársunk, akivel szeretettel bánunk, akkor is, ha nem ismerjük.',iránti:'Azt mutatja meg, hogy kire vagy mire irányul egy érzés.',és:'Két szót vagy gondolatot kapcsol össze.',szeretet:'Amikor fontos nekünk valaki, és jót akarunk neki.',hit:'Bizalom Istenben.',lelkiismeret:'Belső érzés, amely segít megkülönböztetni a jót a rossztól.',úrvacsora:'Szertartás, amelyen kenyérrel és borral emlékezünk Jézusra.',példázat:'Rövid történet, amely valamilyen tanítást segít megérteni.',gondviselő:'Aki törődik velünk és gondoskodik rólunk.',bűn:'Isten törvényeivel ellenkező tett vagy mulasztás.',szabadakarat:'Képesség arra, hogy magunk döntsünk a tetteinkről.'}
 function explain(w){
+ stopVoice()
  let k=w.toLowerCase(),j=words.indexOf(k)
- modal(w,(hu[k]?'<p>'+hu[k]+'</p>':'')+[1,2,3].sort((a,b)=>Number(b===help)-Number(a===help)).map(i=>'<p class="row">'+flag(i)+' '+names[i]+' <strong>'+esc(tr[languages[i]][1][j])+'</strong></p>').join('')+'<small>'+t(mt)+'</small>'+btn(ic('sound')+t('Kiejtés|Pronunțare|Pronunciation|Uitspraak'),"speak('"+w+"')"))
+ modal(w,(hu[k]?'<p>'+hu[k]+'</p>':'')+[1,2,3].sort((a,b)=>Number(b===help)-Number(a===help)).map(i=>'<p class="row">'+flag(i)+' '+names[i]+' <strong>'+esc(tr[languages[i]][1][j])+'</strong></p>').join('')+'<small>'+t(mt)+'</small>'+btn(ic('sound')+t('Kiejtés|Pronunțare|Pronunciation|Uitspraak'),"speak("+(qs.length+j)+",this)"))
 }
-function speak(s){
- if(!window.speechSynthesis)return audioFail()
- speechSynthesis.cancel()
- let u=new SpeechSynthesisUtterance(s);u.lang='hu-HU';u.rate=.88;u.onerror=e=>{if(!['interrupted','canceled'].includes(e.error))audioFail()};speechSynthesis.speak(u)
+let current=null
+function stopVoice(){
+ if(!current)return
+ const {player,button,original,label}=current
+ current=null
+ player.pause()
+ button.innerHTML=original
+ if(label)button.setAttribute('aria-label',label)
+ else button.removeAttribute('aria-label')
+ button.classList.remove('sel')
 }
-function audioFail(){modal('Hang / Audio',t('A magyar felolvasás nem érhető el ezen az eszközön.|Vocea maghiară nu este disponibilă.|Hungarian speech unavailable.|Hongaarse stem niet beschikbaar.'))}
+dlg.addEventListener('close',()=>{if(current&&dlg.contains(current.button))stopVoice()})
+function speak(id,button){
+ const same=current?.button===button
+ stopVoice()
+ if(same)return
+ const player=new Audio(window.imreClips?.[id] || 'audio/'+id+'.mp3')
+ current={player,button,original:button.innerHTML,label:button.getAttribute('aria-label')}
+ const stop=t('Leállítás|Oprire|Stop|Stoppen')
+ button.setAttribute('aria-label',stop)
+ button.innerHTML='<svg width="20" height="20" aria-hidden="true"><rect width="14" height="14" x="3" y="3" rx="3" fill="currentColor"/></svg>'+(dlg.contains(button)?stop:'')
+ button.classList.add('sel')
+ player.onended=()=>{if(current?.player===player)stopVoice()}
+ player.play().catch(()=>{
+  if(current?.player!==player)return
+  stopVoice()
+  modal('Hang / Audio',t('A hang nem töltődött be. Próbáld újra!|Sunetul nu s-a încărcat. Încearcă din nou!|Audio failed to load. Please try again.|Geluid niet geladen. Probeer opnieuw.'))
+ })
+}
 function mark(n){marks=marks.includes(n)?marks.filter(x=>x!==n):[...marks,n];persist();render()}
 function tools(n){let saved=marks.includes(n)
- return '<div class="tools"><button aria-label="'+t('Felolvasás|Ascultă|Listen|Luisteren')+'" onclick="speak(qs['+n+'].flat().join(\' \'))">'+ic('sound')+'</button><button aria-label="'+t('Mentés|Salvare|Save|Bewaren')+'" aria-pressed="'+saved+'" class="'+(saved?'sel':'')+'" onclick="mark('+n+')">'+ic('save',20,saved)+'</button></div>'}
+ return '<div class="tools"><button aria-label="'+t('Felolvasás|Ascultă|Listen|Luisteren')+'" title="Imre · Magyar" onclick="speak('+n+',this)">'+ic('sound')+'</button><button aria-label="'+t('Mentés|Salvare|Save|Bewaren')+'" aria-pressed="'+saved+'" class="'+(saved?'sel':'')+'" onclick="mark('+n+')">'+ic('save',20,saved)+'</button></div>'}
 function translate(n,full=true){
  let a=help?tr[languages[help]][0].slice(offsets[n],offsets[n]+1+(full?qs[n][1].length:0)):[]
  return '<div class="langs"><span>'+ic('lang')+t('Fordítás|Traducere|Translation|Vertaling')+'</span>'+[1,2,3].map(i=>btn(flag(i)+names[i],'help=help==='+i+'?0:'+i+';persist();render()',help===i?'sel':'')).join('')+'</div>'+(help?'<div class="translation"><strong>'+esc(a[0])+'</strong>'+a.slice(1).map(s=>'<p>'+esc(s)+'</p>').join('')+'<small>'+t(mt)+'</small></div>':'')
