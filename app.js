@@ -16,14 +16,16 @@ let known=[],remaining=true,results=[],undoId=null,storageOK=true
 const validId=n=>Number.isInteger(n)&&n>=0&&n<qs.length
 const cleanIds=a=>Array.isArray(a)?[...new Set(a.filter(validId))]:[]
 const key='kate_v1'
-const voiceNames=['Imre','Anna','Berta','Tamás','Achird']
-let voice='Imre',speed=85
+const voiceNames=['Imre','Anna','Berta','Tamás','Achird','Attila']
+const attilaCount=136
+const defaultVoice='Attila',defaultSpeed=100
+let voice=defaultVoice,speed=defaultSpeed
 let resumeMode=0
 function restore(snapshot){
  try{
   const v=snapshot??JSON.parse(localStorage.getItem(key)||'{}')
-  voice=voiceNames.includes(v.voice)||typeof v.voice==='string'&&v.voice.startsWith('device:')?v.voice:'Imre'
-  speed=Number.isInteger(v.speed)&&v.speed>=60&&v.speed<=150&&v.speed%5===0?v.speed:85
+  voice=voiceNames.includes(v.voice)||typeof v.voice==='string'&&v.voice.startsWith('device:')?v.voice:defaultVoice
+  speed=Number.isInteger(v.speed)&&v.speed>=60&&v.speed<=150&&v.speed%5===0?v.speed:defaultSpeed
   const ids=a=>Array.isArray(a)&&a.every(validId)
   const g=v.game
   game=g&&ids(g.list)&&g.list.length&&Number.isInteger(g.i)&&g.i>=0&&g.i<=g.list.length&&ids(g.errors)&&Array.isArray(g.opts)&&g.opts.length===g.list.length&&g.opts.every(ids)?g:null
@@ -67,7 +69,7 @@ function render(save=true){
  document.documentElement.lang=languages[lang]
  $('nav').innerHTML=titles.map((v,i)=>btn(ic(['book','quiz','save'][i])+t(v),'go('+i+')',mode===i?'sel':'')).join('')
  $('#lang').innerHTML='<label class="switch">'+flag(lang)+names[lang]+ic('down',16)+'<select aria-label="Nyelv / Language" onchange="lang=+this.value;help=lang;persist();render()">'+names.map((v,i)=>'<option value="'+i+'" '+(lang===i?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'
- $('footer').innerHTML='<a href="https://unitarius.org/kate/" target="_blank" rel="noopener">Ferencz József · Unitárius káté · 21. átdolgozott kiadás</a><br><small>'+t('Magyar gépi hang|Voce sintetică maghiară|Hungarian synthetic voice|Hongaarse computerstem')+'</small>'
+ $('footer').innerHTML='<a href="https://unitarius.org/kate/" target="_blank" rel="noopener">Ferencz József · Unitárius káté · 21. átdolgozott kiadás</a><br><small>'+t('Magyar gépi hang|Voce sintetică maghiară|Hungarian synthetic voice|Hongaarse computerstem')+' · Attila (1–'+attilaCount+') · elevenlabs.io</small>'
  main.innerHTML=(storageOK?'':'<p role="alert" class="warning">'+t('A böngésző nem tudja menteni a haladásodat.|Progresul nu poate fi salvat în acest browser.|This browser cannot save your progress.|Deze browser kan je voortgang niet opslaan.')+'</p>')+(mode===0?study():mode===2?saved():game?quiz():setup())
  if(mode!==2)main.insertAdjacentHTML("beforeend",transferButton())
 }
@@ -103,24 +105,27 @@ function deviceVoice(name){
  return deviceVoices().find(v=>pattern.test(v.name))||null
 }
 function voiceAvailable(name){
- return offlineNames.includes(name)||!!deviceVoice(name)
+ return name==='Attila'||offlineNames.includes(name)||!!deviceVoice(name)
 }
-function voiceLabel(){
- return esc(voice.replace(/^device:/,''))+' · '+speedText()
+function clipVoice(name,id){
+ return name==='Attila' && id>=attilaCount ? 'Imre' : name
 }
-function soundSettings(){
- return '<button class="voiceprefs" title="'+t(audioTitle)+'" onclick="openVoices()"><span class="voicevalue">'+voiceLabel()+'</span>'+ic('down',15)+'</button>'
+function voiceLabel(id){
+ return esc(clipVoice(voice,id).replace(/^device:/,''))+' · '+speedText()
+}
+function soundSettings(id=0){
+ return '<button class="voiceprefs" title="'+t(audioTitle)+'" onclick="openVoices()"><span class="voicevalue" data-clip="'+id+'">'+voiceLabel(id)+'</span>'+ic('down',15)+'</button>'
 }
 function voiceList(){
  const extra=deviceVoices().filter(v=>!/tam[aá]s|achird/i.test(v.name)).map(v=>'device:'+v.name)
- const names=[...new Set([...voiceNames,...extra,voice])]
+ const names=[...new Set(['Attila',...voiceNames,...extra,voice])]
  const unavailable=names.filter(name=>!voiceAvailable(name))
  const preview=t('Meghallgatom|Ascultă|Preview|Voorbeeld')
  const device=t('Eszköz hangja|Vocea dispozitivului|Device voice|Apparaatstem')
  const display=name=>esc(name.replace(/^device:/,''))
  const rows=names.filter(voiceAvailable).map(name=>{
   const value=encodeURIComponent(name)
-  const detail=offlineNames.includes(name)?t(name==='Imre'?'Férfihang|Voce masculină|Male voice|Mannenstem':'Női hang|Voce feminină|Female voice|Vrouwenstem'):device
+  const detail=name==='Attila'?t('1–{n}. kérdés · Egyébként Imre|Întrebările 1–{n} · În rest Imre|Questions 1–{n} · Imre elsewhere|Vraag 1–{n} · Anders Imre').replace('{n}',attilaCount)+'<br>elevenlabs.io':offlineNames.includes(name)?t(name==='Imre'?'Férfihang|Voce masculină|Male voice|Mannenstem':'Női hang|Voce feminină|Female voice|Vrouwenstem'):device
   const label=preview+' · '+display(name)
   return '<div class="speaker"><label><input type="radio" name="speaker" value="'+value+'" '+(voice===name?'checked':'')+' onchange="pickVoice(decodeURIComponent(this.value))">'+
     '<span>'+display(name)+'<small>'+detail+'</small></span></label>'+
@@ -131,11 +136,11 @@ function voiceList(){
 }
 function speedControls(expanded=false){
  const list='<div class="voicechoice">'+voiceList()+'</div>'
- return (expanded?list:'<details class="wordvoice" ontoggle="if(!this.open&&current?.button.classList.contains(\'listen\'))stopVoice()"><summary><span class="voicevalue">'+voiceLabel()+'</span>'+ic('down',16)+'</summary>'+list+'</details>')+
+ return (expanded?list:'<details class="wordvoice" ontoggle="if(!this.open&&current?.button.classList.contains(\'listen\'))stopVoice()"><summary><span class="voicevalue" data-clip="'+qs.length+'">'+voiceLabel(qs.length)+'</span>'+ic('down',16)+'</summary>'+list+'</details>')+
  '<div class="voicegrid">'+t(speedLabel)+'<div class="speeds"><button aria-label="'+t('Lassabban|Mai încet|Slower|Langzamer')+'" onclick="adjustSpeed(-5)">−</button><output aria-live="polite">'+speedText()+'</output><button aria-label="'+t('Gyorsabban|Mai repede|Faster|Sneller')+'" onclick="adjustSpeed(5)">+</button></div></div>'
 }
 function refreshVoice(){
- document.querySelectorAll('.voicevalue').forEach(el=>el.innerHTML=voiceLabel())
+ document.querySelectorAll('.voicevalue').forEach(el=>el.innerHTML=voiceLabel(Number(el.dataset.clip)))
  if(!dlg.querySelector('.voicechoice'))return
  document.querySelectorAll('.speakers input').forEach(el=>el.checked=decodeURIComponent(el.value)===voice)
  dlg.querySelector('.speeds output').textContent=speedText()
@@ -185,6 +190,7 @@ function speak(id,button,part=0,narrator=voice){
  const same=current?.button===button
  stopVoice()
  if(same)return
+ narrator=clipVoice(narrator,id)
  if(!voiceAvailable(narrator)){openVoices();return}
  const playback={id,button,part,narrator,original:button.innerHTML,label:button.getAttribute('aria-label')}
  current=playback
@@ -197,7 +203,7 @@ function speak(id,button,part=0,narrator=voice){
   stopVoice()
   modal(t(audioTitle),'<p>'+t('A hang nem indult el. Próbáld újra vagy válassz másikat.|Încearcă din nou sau alege altă voce.|Playback failed. Try again or choose another voice.|Probeer het opnieuw of kies een andere stem.')+'</p>'+soundSettings())
  }
- if(offlineNames.includes(narrator)){
+ if(narrator==='Attila'||offlineNames.includes(narrator)){
   const src=narrator==='Imre'?(window.imreClips?.[id]||'audio/'+id+'.mp3'):
    (window.extraClips?.[narrator]?.[id]||'audio/'+narrator.toLowerCase()+'/'+id+'.mp3')
   const player=playback.player=new Audio(src)
@@ -227,7 +233,7 @@ function speak(id,button,part=0,narrator=voice){
 }
 function mark(n){marks=marks.includes(n)?marks.filter(x=>x!==n):[...marks,n];persist();render()}
 function tools(n){let saved=marks.includes(n)
- return '<div class="tools">'+soundSettings()+'<button aria-label="'+t('Felolvasás|Ascultă|Listen|Luisteren')+'" onclick="speak('+n+',this)">'+ic('sound')+'</button><button aria-label="'+t('Mentés|Salvare|Save|Bewaren')+'" aria-pressed="'+saved+'" class="'+(saved?'sel':'')+'" onclick="mark('+n+')">'+ic('save',20,saved)+'</button></div>'}
+ return '<div class="tools">'+soundSettings(n)+'<button aria-label="'+t('Felolvasás|Ascultă|Listen|Luisteren')+'" onclick="speak('+n+',this)">'+ic('sound')+'</button><button aria-label="'+t('Mentés|Salvare|Save|Bewaren')+'" aria-pressed="'+saved+'" class="'+(saved?'sel':'')+'" onclick="mark('+n+')">'+ic('save',20,saved)+'</button></div>'}
 function translate(n,full=true){
  let a=help?tr[languages[help]][0].slice(offsets[n],offsets[n]+1+(full?qs[n][1].length:0)):[]
  return '<div class="langs"><span>'+ic('lang')+t('Fordítás|Traducere|Translation|Vertaling')+'</span>'+[1,2,3].map(i=>btn(flag(i)+names[i],'help=help==='+i+'?0:'+i+';persist();render()',help===i?'sel':'')).join('')+'</div>'+(help?'<div class="translation"><strong>'+esc(a[0])+'</strong>'+a.slice(1).map(s=>'<p>'+esc(s)+'</p>').join('')+'<small>'+t(mt)+'</small></div>':'')
