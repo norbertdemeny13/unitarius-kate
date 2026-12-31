@@ -16,10 +16,10 @@ let known=[],remaining=true,results=[],undoId=null,storageOK=true
 const validId=n=>Number.isInteger(n)&&n>=0&&n<qs.length
 const cleanIds=a=>Array.isArray(a)?[...new Set(a.filter(validId))]:[]
 const key='kate_v1'
-const voiceNames=['Imre','Anna','Berta','Tamás','Achird','Attila']
-const attilaCount=136
-const defaultVoice='Attila',defaultSpeed=100
-const voiceDefaultStamp='attila'
+const voiceNames=['Imre','Anna','Berta','Tamás','Achird','Attila','Marton']
+const lessonVoices=['Marton','Attila']
+const defaultVoice='Marton',defaultSpeed=100
+const voiceDefaultStamp='marton'
 let voice=defaultVoice,speed=defaultSpeed
 let resumeMode=0
 function restore(snapshot){
@@ -28,7 +28,7 @@ function restore(snapshot){
   voice=voiceNames.includes(v.voice)||typeof v.voice==='string'&&v.voice.startsWith('device:')?v.voice:defaultVoice
   speed=Number.isInteger(v.speed)&&v.speed>=60&&v.speed<=150&&v.speed%5===0?v.speed:defaultSpeed
   if(!snapshot&&localStorage.getItem(key+'VoiceDefault')!==voiceDefaultStamp){
-   voice=defaultVoice
+   if(voice==='Attila')voice=defaultVoice
    localStorage.setItem(key+'VoiceDefault',voiceDefaultStamp)
    localStorage.setItem(key,JSON.stringify({...v,voice,speed}))
   }
@@ -75,7 +75,7 @@ function render(save=true){
  document.documentElement.lang=languages[lang]
  $('nav').innerHTML=titles.map((v,i)=>btn(ic(['book','quiz','save'][i])+t(v),'go('+i+')',mode===i?'sel':'')).join('')
  $('#lang').innerHTML='<label class="switch">'+flag(lang)+names[lang]+ic('down',16)+'<select aria-label="Nyelv / Language" onchange="lang=+this.value;help=lang;persist();render()">'+names.map((v,i)=>'<option value="'+i+'" '+(lang===i?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'
- $('footer').innerHTML='<a href="https://unitarius.org/kate/" target="_blank" rel="noopener">Ferencz József · Unitárius káté · 21. átdolgozott kiadás</a><br><small>'+t('Magyar gépi hang|Voce sintetică maghiară|Hungarian synthetic voice|Hongaarse computerstem')+' · Attila (1–'+attilaCount+') · elevenlabs.io</small>'
+ $('footer').innerHTML='<a href="https://unitarius.org/kate/" target="_blank" rel="noopener">Ferencz József · Unitárius káté · 21. átdolgozott kiadás</a><br><small>'+t('Magyar gépi hang|Voce sintetică maghiară|Hungarian synthetic voice|Hongaarse computerstem')+' · Lőrinc · Attila · elevenlabs.io</small>'
  main.innerHTML=(storageOK?'':'<p role="alert" class="warning">'+t('A böngésző nem tudja menteni a haladásodat.|Progresul nu poate fi salvat în acest browser.|This browser cannot save your progress.|Deze browser kan je voortgang niet opslaan.')+'</p>')+(mode===0?study():mode===2?saved():game?quiz():setup())
  if(mode!==2)main.insertAdjacentHTML("beforeend",transferButton())
 }
@@ -111,34 +111,36 @@ function deviceVoice(name){
  return deviceVoices().find(v=>pattern.test(v.name))||null
 }
 function voiceAvailable(name){
- return name==='Attila'||offlineNames.includes(name)||!!deviceVoice(name)
+ return lessonVoices.includes(name)||offlineNames.includes(name)||!!deviceVoice(name)
 }
 function clipVoice(name,id){
- return name==='Attila' && id>=attilaCount ? 'Imre' : name
+ return lessonVoices.includes(name) && id>=qs.length ? 'Imre' : name
+}
+function voiceDisplay(name){
+ return name==='Marton'?'Lőrinc':esc(name.replace(/^device:/,''))
 }
 function voiceLabel(id){
- return esc(clipVoice(voice,id).replace(/^device:/,''))+' · '+speedText()
+ return voiceDisplay(clipVoice(voice,id))+' · '+speedText()
 }
 function soundSettings(id=0){
  return '<button class="voiceprefs" title="'+t(audioTitle)+'" onclick="openVoices()"><span class="voicevalue" data-clip="'+id+'">'+voiceLabel(id)+'</span>'+ic('down',15)+'</button>'
 }
 function voiceList(){
  const extra=deviceVoices().filter(v=>!/tam[aá]s|achird/i.test(v.name)).map(v=>'device:'+v.name)
- const names=[...new Set(['Attila',...voiceNames,...extra,voice])]
+ const names=[...new Set([...lessonVoices,...voiceNames,...extra,voice])]
  const unavailable=names.filter(name=>!voiceAvailable(name))
  const preview=t('Meghallgatom|Ascultă|Preview|Voorbeeld')
  const device=t('Eszköz hangja|Vocea dispozitivului|Device voice|Apparaatstem')
- const display=name=>esc(name.replace(/^device:/,''))
  const rows=names.filter(voiceAvailable).map(name=>{
   const value=encodeURIComponent(name)
-  const detail=name==='Attila'?t('1–{n}. kérdés · Egyébként Imre|Întrebările 1–{n} · În rest Imre|Questions 1–{n} · Imre elsewhere|Vraag 1–{n} · Anders Imre').replace('{n}',attilaCount)+'<br>elevenlabs.io':offlineNames.includes(name)?t(name==='Imre'?'Férfihang|Voce masculină|Male voice|Mannenstem':'Női hang|Voce feminină|Female voice|Vrouwenstem'):device
-  const label=preview+' · '+display(name)
+  const detail=lessonVoices.includes(name)||offlineNames.includes(name)?t(lessonVoices.includes(name)||name==='Imre'?'Férfihang|Voce masculină|Male voice|Mannenstem':'Női hang|Voce feminină|Female voice|Vrouwenstem'):device
+  const label=preview+' · '+voiceDisplay(name)
   return '<div class="speaker"><label><input type="radio" name="speaker" value="'+value+'" '+(voice===name?'checked':'')+' onchange="pickVoice(decodeURIComponent(this.value))">'+
-    '<span>'+display(name)+'<small>'+detail+'</small></span></label>'+
+    '<span>'+voiceDisplay(name)+'<small>'+detail+'</small></span></label>'+
     '<button class="listen" aria-label="'+label+'" title="'+label+'" value="'+value+'" onclick="speak(0,this,0,decodeURIComponent(this.value))"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4v16l13-8z"/></svg></button></div>'
  }).join('')
  return '<fieldset class="speakers"><legend>'+t('Felolvasó|Voce|Voice|Stem')+'</legend>'+rows+'</fieldset>'+
- (unavailable.length?'<small class="missing">'+t('Itt nem elérhető · |Indisponibil pe acest dispozitiv · |Unavailable here · |Niet beschikbaar · ')+unavailable.map(display).join(', ')+'</small>':'')
+ (unavailable.length?'<small class="missing">'+t('Itt nem elérhető · |Indisponibil pe acest dispozitiv · |Unavailable here · |Niet beschikbaar · ')+unavailable.map(voiceDisplay).join(', ')+'</small>':'')
 }
 function speedControls(expanded=false){
  const list='<div class="voicechoice">'+voiceList()+'</div>'
@@ -209,7 +211,7 @@ function speak(id,button,part=0,narrator=voice){
   stopVoice()
   modal(t(audioTitle),'<p>'+t('A hang nem indult el. Próbáld újra vagy válassz másikat.|Încearcă din nou sau alege altă voce.|Playback failed. Try again or choose another voice.|Probeer het opnieuw of kies een andere stem.')+'</p>'+soundSettings())
  }
- if(narrator==='Attila'||offlineNames.includes(narrator)){
+ if(lessonVoices.includes(narrator)||offlineNames.includes(narrator)){
   const src=narrator==='Imre'?(window.imreClips?.[id]||'audio/'+id+'.mp3'):
    (window.extraClips?.[narrator]?.[id]||'audio/'+narrator.toLowerCase()+'/'+id+'.mp3')
   const player=playback.player=new Audio(src)
