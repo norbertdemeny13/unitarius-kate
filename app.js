@@ -19,6 +19,7 @@ const key='kate_v1'
 const voiceNames=['Imre','Anna','Berta','Tamás','Achird','Attila']
 const attilaCount=136
 const defaultVoice='Attila',defaultSpeed=100
+const voiceDefaultStamp='attila'
 let voice=defaultVoice,speed=defaultSpeed
 let resumeMode=0
 function restore(snapshot){
@@ -26,6 +27,11 @@ function restore(snapshot){
   const v=snapshot??JSON.parse(localStorage.getItem(key)||'{}')
   voice=voiceNames.includes(v.voice)||typeof v.voice==='string'&&v.voice.startsWith('device:')?v.voice:defaultVoice
   speed=Number.isInteger(v.speed)&&v.speed>=60&&v.speed<=150&&v.speed%5===0?v.speed:defaultSpeed
+  if(!snapshot&&localStorage.getItem(key+'VoiceDefault')!==voiceDefaultStamp){
+   voice=defaultVoice
+   localStorage.setItem(key+'VoiceDefault',voiceDefaultStamp)
+   localStorage.setItem(key,JSON.stringify({...v,voice,speed}))
+  }
   const ids=a=>Array.isArray(a)&&a.every(validId)
   const g=v.game
   game=g&&ids(g.list)&&g.list.length&&Number.isInteger(g.i)&&g.i>=0&&g.i<=g.list.length&&ids(g.errors)&&Array.isArray(g.opts)&&g.opts.length===g.list.length&&g.opts.every(ids)?g:null

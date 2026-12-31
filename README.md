@@ -23,4 +23,4 @@ A QR-kód és a link a haladás pillanatnyi állapotát tartalmazza. A másik es
 
 ## Hang és sebesség
 
-A hangszóró mellett a névre kattintva módosíthatod a felolvasót és a sebességet (0,60–1,50×). Az alapbeállítás Imre, 0,85×. Imre az audio mappában, Anna és Berta külön almappában található. Mindhárom hang 136 leckéhez és 2029 szóhoz érhető el. A további magyar hangok, köztük Tamás és Achird elérhetősége az eszköztől és a böngészőtől függ. A böngésző hangjai a felolvasandó szöveget külső beszédszolgáltatáshoz továbbíthatják.
+A hangszóró mellett a névre kattintva módosíthatod a felolvasót és a sebességet (0,60–1,50×). Az alapbeállítás Attila, 1,00×. Attila a 136 kérdéshez és válaszhoz érhető el az `audio/attila` mappában; a szótár szavainál Imre szól. Imre az audio mappában, Anna és Berta külön almappában található. Imre, Anna és Berta 136 leckéhez és 2029 szóhoz érhető el. A további magyar hangok, köztük Tamás és Achird elérhetősége az eszköztől és a böngészőtől függ. A böngésző hangjai a felolvasandó szöveget külső beszédszolgáltatáshoz továbbíthatják.
